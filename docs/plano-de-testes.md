@@ -91,5 +91,18 @@ O log fica em `Documentos\OtimizadorVinicius\log_<data>.txt` (Histórico > Log d
 - [ ] Desinstalar um programa NSIS/.exe (abre a janela do desinstalador): o otimizador espera terminar.
 - [ ] Remover um app da Store "de todas as contas" e conferir que não aparece em uma conta nova.
 
+## Fase 5f: limpeza completa, internet e jogos online (2.2.0)
+- [ ] Ferramentas > Limpeza completa: os tamanhos aparecem em poucos segundos; vêm marcadas só as seguras; o total muda ao marcar/desmarcar.
+- [ ] Simular com tudo marcado: nada é apagado; cada item mostra o que sairia.
+- [ ] Limpar (só as seguras): a janela da Limpeza de Disco do Windows aparece e fecha sozinha; o resultado mostra quanto liberou; o Histórico e o log registram cada item.
+- [ ] Depois da Limpeza de Disco: `reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches" /s /v StateFlags4719` não encontra nada (os valores temporários foram apagados).
+- [ ] Downloads e Lixeira continuam intactos depois da limpeza segura.
+- [ ] Despejos de memória, Windows.old e Prefetch pedem confirmação (diálogo vermelho) e só aparecem quando existem.
+- [ ] Manutenção automática com "Limpeza de Disco do Windows" marcada roda pela tarefa agendada (sem ninguém logado na tela também).
+- [ ] Otimizar > Rede > "Liberar jogos online no Firewall": Simular lista Ubisoft Connect, Steam, Epic, Riot; aplicar cria as regras em `wf.msc` no grupo "TechPulse - Jogos online"; Desfazer apaga todas.
+- [ ] Regras de bloqueio do Steam (criadas quando alguém clica em Cancelar no aviso do firewall) aparecem como aviso.
+- [ ] "Ajuste automático da conexão (TCP)": num PC com `netsh int tcp set global autotuninglevel=disabled`, aparece pendente; aplicar volta para normal; desfazer volta para disabled.
+- [ ] "Reparar a conexão": só numa VM ou PC de teste. Pede confirmação, roda os 3 comandos e pede para reiniciar.
+
 ## Fase 6: desfazer tudo
 - [ ] Histórico > Desfazer todos. Conferir que os itens voltam para "Pendente" (exceto os que já estavam aplicados antes do otimizador).

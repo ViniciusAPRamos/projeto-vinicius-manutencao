@@ -39,7 +39,8 @@ O menu de texto antigo (v1.1) continua em `src\Executar-Modo-Texto.bat`.
 
 - **Verificar o PC:** nota de 0 a 100, o que já está otimizado e a saúde do sistema, com botão para resolver cada ponto.
 - **Diagnóstico** (só leitura): "Por que está lento?" (quem usa processador, memória e disco agora, com explicação), tempo para ligar e o que atrasou, travamentos/telas azuis/desligamentos inesperados, cabo e Wi-Fi, checklist da BIOS (XMP, Resizable BAR, Secure Boot, TPM).
-- **78 ajustes** em 14 categorias, incluindo placa de vídeo, notebook, serviços, navegadores, memória virtual, TRIM do SSD e limpeza de componentes do Windows.
+- **86 ajustes** em 14 categorias, incluindo placa de vídeo, notebook, serviços, navegadores, memória virtual, TRIM do SSD, limpeza de componentes do Windows e liberação de jogos online no firewall.
+- **Limpeza completa** (Ferramentas): todas as limpezas numa tela, com o tamanho de cada uma, Limpeza de Disco do Windows integrada, Windows.old, despejos de memória e confirmação antes de apagar. Sem formatar e sem tocar nas suas pastas.
 - **Antes × depois:** o Histórico compara tempo para ligar, programas na inicialização, serviços e memória com a "foto" tirada antes da primeira otimização.
 - **Placa de vídeo:** modos Desempenho máximo / Balanceado / Qualidade, monitor na taxa máxima e guia do painel NVIDIA/AMD/Intel.
 - **Notebook:** saúde da bateria e ajustes só para bateria. **Serviços:** desliga serviços desnecessários mostrando quanta RAM cada um usa, e **Limpar o segundo plano** tira os programas de terceiros que abrem sozinhos (fabricante, launchers, agentes), aplicando uma vez, com desfazer e Guardião semanal.

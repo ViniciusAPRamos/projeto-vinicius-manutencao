@@ -1019,6 +1019,7 @@ function Complete-Execucao($Saida, $Erro) {
         if ($S.SegCarregado -and @($res | Where-Object Id -eq 'serv.segundo-plano').Count) { Update-SegundoPlano }
         if (@($okItens | Where-Object { $_.Id -like 'gpu.*' }).Count) { $S.GpuCarregada = $false }
         if ($S.FerCarregado['FerEspaco'] -and @($okItens | Where-Object { $_.Id -like 'limpeza.*' -or $_.Id -eq 'sistema.hibernacao' }).Count) { Update-Espaco }
+        if ($S.FerCarregado['FerLimpeza'] -and @($okItens | Where-Object { $_.Id -like 'limpeza.*' }).Count) { Update-Limpeza }
     }
 }
 
@@ -1085,7 +1086,7 @@ $UI.BtnDesfazerItem.Add_Click({
 $Script:FerPaineis = [ordered]@{
     RbFerRede = 'FerRede'; RbFerInicio = 'FerInicio'; RbFerServidor = 'FerServidor'; RbFerSerial = 'FerSerial'
     RbFerReparo = 'FerReparo'; RbFerProgramas = 'FerProgramas'; RbFerRelatorio = 'FerRelatorio'
-    RbFerSuporte = 'FerSuporte'; RbFerTemp = 'FerTemp'; RbFerMonitor = 'FerMonitor'; RbFerManut = 'FerManut'; RbFerEspaco = 'FerEspaco'; RbFerProtecao = 'FerProtecao'; RbFerOffice = 'FerOffice'; RbFerAtalhos = 'FerAtalhos'
+    RbFerSuporte = 'FerSuporte'; RbFerTemp = 'FerTemp'; RbFerMonitor = 'FerMonitor'; RbFerManut = 'FerManut'; RbFerEspaco = 'FerEspaco'; RbFerLimpeza = 'FerLimpeza'; RbFerProtecao = 'FerProtecao'; RbFerOffice = 'FerOffice'; RbFerAtalhos = 'FerAtalhos'
     RbFerJogo = 'FerJogo'; RbFerApps = 'FerApps'; RbFerFrota = 'FerFrota'; RbFerDesinstalar = 'FerDesinstalar'
 }
 
@@ -1104,6 +1105,7 @@ function Show-Ferramenta([string]$Rb) {
             'FerSerial'    { Update-Serial }
             'FerProgramas' { Initialize-Winget }
             'FerEspaco'    { Update-Espaco; Update-ProgTam }
+            'FerLimpeza'   { Update-Limpeza }
             'FerJogo'      { Update-Jogo }
             'FerApps'      { Update-Apps }
             'FerDesinstalar' { Update-Desinstalar }
@@ -2210,6 +2212,85 @@ function Show-ListaEspaco {
     })
 }
 
+# ---------------- Limpeza completa (itens limpeza.* do catálogo, com tamanho medido) ----------------
+$Script:IdsLimpeza = @(
+    'limpeza.temp', 'limpeza.navegadores', 'limpeza.windows-update', 'limpeza.disco-windows', 'limpeza.dns',
+    'limpeza.componentes', 'limpeza.lixeira', 'limpeza.despejos', 'limpeza.windows-old', 'limpeza.prefetch', 'limpeza.retrim'
+)
+$Script:LimpezaSemAdmin = @('limpeza.navegadores')
+
+function New-LinhaLimpeza($Ajuste, [string]$Extra, [double]$Bytes, [bool]$Marcado) {
+    $selo = switch ($Ajuste.Risco) { 'seguro' { 'Seguro' } 'moderado' { 'Pede confirmação' } default { 'Avançado' } }
+    $nivel = switch ($Ajuste.Risco) { 'seguro' { 'ok' } 'moderado' { 'medio' } default { 'alto' } }
+    if ($Script:LimpezaSemAdmin -notcontains $Ajuste.Id) { $selo += ' · administrador' }
+    $l = New-Linha -Titulo $Ajuste.Nome -Texto $Ajuste.Resumo -Nivel $nivel -Extra $Extra -Tag $Ajuste.Id -Icone $selo -Valor $Bytes
+    $l.Marcado = $Marcado
+    return $l
+}
+
+function Update-Limpeza {
+    $col = New-Object 'System.Collections.ObjectModel.ObservableCollection[Otz.Linha]'
+    foreach ($id in $Script:IdsLimpeza) {
+        $a = $S.PorId[$id]
+        if (-not $a -or -not $a.Habilitado) { continue }
+        # Marcadas por padrão: só as seguras e rápidas (WinSxS demora até 20 min; TRIM é à parte)
+        $marcar = ($a.Risco -eq 'seguro' -and $id -notin 'limpeza.componentes', 'limpeza.retrim')
+        $extra = switch ($id) { 'limpeza.componentes' { 'use Simular' } { $_ -in 'limpeza.dns', 'limpeza.retrim' } { '—' } default { 'medindo...' } }
+        $col.Add((New-LinhaLimpeza $a $extra -1 $marcar))
+    }
+    $S.LimpezaLinhas = $col
+    $UI.ListaLimpeza.ItemsSource = $col
+    $UI.TxtLimpezaTotal.Text = 'Medindo quanto dá para liberar...'
+    $UI.BtnLimpezaMedir.IsEnabled = $false
+    Start-Tarefa -Nome 'limpezaMedir' -Script 'Get-MedidasLimpeza' -AoEvento {
+        param($ev)
+        if ($ev.Tipo -ne 'limpezaMedida') { return }
+        for ($i = 0; $i -lt $S.LimpezaLinhas.Count; $i++) {
+            $l = $S.LimpezaLinhas[$i]
+            if ($l.Tag -ne $ev.Id) { continue }
+            $txt = if ($ev.Bytes -lt 0) { '—' } elseif ($ev.Bytes -eq 0) { 'vazio' } else { Format-Tamanho $ev.Bytes }
+            # Linha.Extra não avisa a tela: troca o objeto na lista, mantendo a marcação
+            $S.LimpezaLinhas[$i] = New-LinhaLimpeza $S.PorId[$ev.Id] $txt $ev.Bytes $l.Marcado
+        }
+        Update-LimpezaResumo
+    } -AoTerminar { param($saida, $erro) $UI.BtnLimpezaMedir.IsEnabled = $true; Update-LimpezaResumo }
+}
+
+function Update-LimpezaResumo {
+    if (-not $S.LimpezaLinhas) { return }
+    $marc = @($S.LimpezaLinhas | Where-Object Marcado)
+    $total = [double](($marc | Where-Object { $_.Valor -gt 0 } | Measure-Object Valor -Sum).Sum)
+    $UI.TxtLimpezaTotal.Text = if ($marc.Count -eq 0) { 'Nada marcado.' } else { "$($marc.Count) marcado(s)  ·  cerca de $(Format-Tamanho $total) para liberar" }
+    $UI.BtnLimpezaLimpar.IsEnabled = $marc.Count -gt 0
+}
+
+$UI.ListaLimpeza.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler]{ Update-LimpezaResumo })
+$UI.BtnLimpezaMedir.Add_Click({ Update-Limpeza })
+$UI.BtnLimpezaSimular.Add_Click({
+    $ids = [string[]]@($S.LimpezaLinhas | Where-Object Marcado | ForEach-Object Tag)
+    if ($ids.Count) { Start-Execucao 'simular' $ids }
+})
+$UI.BtnLimpezaLimpar.Add_Click({
+    $marc = @($S.LimpezaLinhas | Where-Object Marcado)
+    if (-not $marc.Count) { return }
+    $linhas = New-Object System.Collections.Generic.List[object]
+    if (-not $ehAdmin) { $linhas.Add((New-Linha -Titulo 'O TechPulse está sem administrador' -Texto 'Quase todas estas limpezas vão falhar. Feche e abra de novo aceitando o pedido de administrador.' -Nivel 'alto')) }
+    $total = 0.0
+    foreach ($l in $marc) {
+        $a = $S.PorId[$l.Tag]
+        if ($l.Valor -gt 0) { $total += $l.Valor }
+        $tam = if ($l.Valor -gt 0) { "$(Format-Tamanho $l.Valor)  ·  " } else { '' }
+        $txt = if ($a.Confirmar) { $a.Confirmar } elseif ($a.Atencao) { $a.Atencao } else { $a.Resumo }
+        $nivel = if ($a.Confirmar -or $a.Risco -eq 'avancado') { 'alto' } else { 'info' }
+        $linhas.Add((New-Linha -Titulo $a.Nome -Texto ($tam + $txt) -Nivel $nivel))
+    }
+    $perigo = @($marc | Where-Object { $S.PorId[$_.Tag].Confirmar -or $S.PorId[$_.Tag].Risco -eq 'avancado' }).Count -gt 0
+    Show-Dialogo -Titulo "Limpar $($marc.Count) item(ns)?" `
+        -Texto "Vai liberar cerca de $(Format-Tamanho $total). Suas pastas pessoais não são tocadas. Tudo fica registrado no Histórico e no log." `
+        -Linhas $linhas -TextoOk 'Limpar agora' -Tipo $(if ($perigo) { 'perigo' } else { 'normal' }) `
+        -Dados ([string[]]@($marc | ForEach-Object Tag)) -Acao { param($ids) Start-Execucao 'aplicar' $ids }
+})
+
 $UI.BtnEspacoAnalisar.Add_Click({ Update-Espaco })
 $UI.ListaEspaco.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler]{
     param($origem, $e)
@@ -2490,6 +2571,7 @@ function Initialize-Manut {
     $tar = @($cfg.Tarefas)
     $UI.ChkManutTemp.IsChecked = $tar -contains 'temp'
     $UI.ChkManutDns.IsChecked = $tar -contains 'dns'
+    $UI.ChkManutDisco.IsChecked = $tar -contains 'disco'
     $UI.ChkManutLixeira.IsChecked = $tar -contains 'lixeira'
     $UI.ChkManutVerificar.IsChecked = [bool]$cfg.Verificar
     $UI.ChkManutGuardiao.IsChecked = [bool]$cfg.Guardiao
@@ -2501,6 +2583,7 @@ function Get-ConfigManutTela {
     $tar = @()
     if ($UI.ChkManutTemp.IsChecked) { $tar += 'temp' }
     if ($UI.ChkManutDns.IsChecked) { $tar += 'dns' }
+    if ($UI.ChkManutDisco.IsChecked) { $tar += 'disco' }
     if ($UI.ChkManutLixeira.IsChecked) { $tar += 'lixeira' }
     return [pscustomobject]@{
         Frequencia = $(if ($UI.RbManutDiaria.IsChecked) { 'diaria' } else { 'semanal' })
@@ -3655,6 +3738,14 @@ if ($Captura) {
         { }
         { }
         { Save-Captura '25-espaco' }
+        { Show-Ferramenta 'RbFerLimpeza' }
+        { }
+        { }
+        { }
+        { Save-Captura '25b-limpeza-completa' }
+        { $UI.BtnLimpezaLimpar.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+        { Save-Captura '25c-limpeza-confirmar' }
+        { Hide-Dialogo }
         { Open-Pagina 'NavVerificar' }
         { $UI.PagVerificar.ScrollToVerticalOffset(470) }
         { Save-Captura '26-evolucao' }

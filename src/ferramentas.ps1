@@ -619,6 +619,97 @@ function Clear-CacheWindowsUpdate {
     return @{ Status = 'ok'; Mensagem = "Liberados $(Format-Tamanho $liberado). O Windows Update já voltou a funcionar." }
 }
 
+# ---------------------------------------------------------------
+#  Limpeza de Disco do Windows (cleanmgr /sagerun)
+#  Documentado pela Microsoft: cleanmgr /sageset:n grava as escolhas e /sagerun:n as executa.
+#  Cada opção é uma chave em HKLM\...\Explorer\VolumeCaches\<opção>; o valor DWORD
+#  StateFlagsNNNN = 2 marca a opção para /sagerun:NNNN. Só usamos opções que existem
+#  neste Windows e apagamos os nossos StateFlags no final.
+# ---------------------------------------------------------------
+$Script:CleanmgrConjunto = 4719
+$Script:CleanmgrRaiz = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
+$Script:CleanmgrGrupos = @{
+    # Fora de propósito: DownloadsFolder (arquivos pessoais), Recycle Bin (item próprio, com confirmação),
+    # Previous Installations (item próprio), Device Driver Packages, Language Pack, User file versions
+    # e Windows ESD installation files (usados por "Restaurar o PC").
+    seguro     = @('Temporary Setup Files', 'Thumbnail Cache', 'D3D Shader Cache', 'Delivery Optimization Files',
+                   'Windows Error Reporting Files', 'Setup Log Files', 'Windows Upgrade Log Files', 'Old ChkDsk Files',
+                   'Update Cleanup', 'Feedback Hub Archive log files', 'Downloaded Program Files', 'Temporary Files',
+                   'Windows Reset Log Files')
+    despejos   = @('System error memory dump files', 'System error minidump files')
+    windowsold = @('Previous Installations', 'Upgrade Discarded Files')
+}
+
+function Get-ModulosLimpezaWindows([string]$Grupo) {
+    $existentes = @(Get-ChildItem $Script:CleanmgrRaiz -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+    return @($Script:CleanmgrGrupos[$Grupo] | Where-Object { $existentes -contains $_ })
+}
+
+# Só o que dá para medir com segurança; a Limpeza de Disco costuma liberar mais (logs, atualizações)
+function Get-TamanhoLimpezaWindows {
+    $t = Get-TamanhoPastas @(
+        "$env:LOCALAPPDATA\D3DSCache"
+        "$env:ProgramData\Microsoft\Windows\WER\ReportArchive"
+        "$env:ProgramData\Microsoft\Windows\WER\ReportQueue"
+        "$env:LOCALAPPDATA\Microsoft\Windows\WER"
+        "$env:SystemRoot\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"
+    )
+    $mini = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Explorer" -Filter 'thumbcache_*.db' -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    if ($mini) { $t += [double]$mini }
+    return $t
+}
+
+function Get-TamanhoDespejos {
+    $t = Get-TamanhoPastas @("$env:SystemRoot\Minidump")
+    $dmp = Join-Path $env:SystemRoot 'MEMORY.DMP'
+    if (Test-Path -LiteralPath $dmp) { try { $t += [double](Get-Item -LiteralPath $dmp -Force -ErrorAction Stop).Length } catch { } }
+    return $t
+}
+
+function Invoke-LimpezaWindows([string]$Grupo, [int]$MaxMinutos = 60) {
+    $usar = @(Get-ModulosLimpezaWindows $Grupo)
+    if (-not $usar.Count) { return @{ Status = 'ignorado'; Mensagem = 'Nenhuma dessas opções existe na Limpeza de Disco deste Windows.' } }
+    $nomeValor = 'StateFlags{0:D4}' -f $Script:CleanmgrConjunto
+    $existentes = @(Get-ChildItem $Script:CleanmgrRaiz -ErrorAction Stop | ForEach-Object { $_.PSChildName })
+    $letra = $env:SystemDrive.Substring(0, 1)
+    $antes = [double](Get-Volume -DriveLetter $letra).SizeRemaining
+    Write-Log "  Limpeza de Disco ($Grupo): $($usar -join ', ')"
+    try {
+        # Garante que só as opções escolhidas ficam marcadas neste conjunto
+        foreach ($m in $existentes) { Remove-ItemProperty -Path "$($Script:CleanmgrRaiz)\$m" -Name $nomeValor -ErrorAction SilentlyContinue }
+        foreach ($m in $usar) { New-ItemProperty -Path "$($Script:CleanmgrRaiz)\$m" -Name $nomeValor -Value 2 -PropertyType DWord -Force -ErrorAction Stop | Out-Null }
+        $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\cleanmgr.exe') -ArgumentList "/sagerun:$($Script:CleanmgrConjunto)" -PassThru -ErrorAction Stop
+        if (-not $p.WaitForExit($MaxMinutos * 60000)) {
+            return @{ Status = 'aviso'; Mensagem = "A Limpeza de Disco passou de $MaxMinutos minutos e continua rodando sozinha. Ela termina em segundo plano." }
+        }
+        # Em alguns Windows o cleanmgr reabre a si mesmo; espera a cópia terminar também
+        Get-Process -Name cleanmgr -ErrorAction SilentlyContinue | Wait-Process -Timeout ($MaxMinutos * 60) -ErrorAction SilentlyContinue
+    } finally {
+        foreach ($m in $existentes) { Remove-ItemProperty -Path "$($Script:CleanmgrRaiz)\$m" -Name $nomeValor -ErrorAction SilentlyContinue }
+    }
+    $depois = [double](Get-Volume -DriveLetter $letra).SizeRemaining
+    return @{ Status = 'ok'; Mensagem = "Limpeza de Disco concluída. Liberados cerca de $(Format-Tamanho ([math]::Max(0, $depois - $antes)))." }
+}
+
+# Mede cada item da página Limpeza completa e envia 'limpezaMedida' ao vivo (Bytes -1 = não dá para medir)
+function Get-MedidasLimpeza {
+    $medir = [ordered]@{
+        'limpeza.temp'           = { Get-TamanhoPastas @($env:TEMP, "$env:SystemRoot\Temp") }
+        'limpeza.navegadores'    = { Get-TamanhoPastas (Get-PastasCacheNavegador) }
+        'limpeza.windows-update' = { Get-TamanhoPastas @("$env:SystemRoot\SoftwareDistribution\Download") }
+        'limpeza.disco-windows'  = { Get-TamanhoLimpezaWindows }
+        'limpeza.lixeira'        = { $t = Get-TamanhoLixeira; if ($null -eq $t) { -1 } else { $t } }
+        'limpeza.despejos'       = { Get-TamanhoDespejos }
+        'limpeza.windows-old'    = { Get-TamanhoPastas @((Join-Path $env:SystemDrive 'Windows.old')) }
+        'limpeza.prefetch'       = { [double]((Get-ChildItem "$env:SystemRoot\Prefetch" -Filter *.pf -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum) }
+    }
+    foreach ($id in $medir.Keys) {
+        $b = -1.0
+        try { $b = [double](& $medir[$id]) } catch { }
+        Send-Evento @{ Tipo = 'limpezaMedida'; Id = $id; Bytes = $b }
+    }
+}
+
 # Lugares que costumam ocupar espaço. Acao: abrir:<pasta> | item:<id do catálogo> | cleanmgr | info
 function Get-LocaisEspaco {
     $u = $env:USERPROFILE
@@ -636,7 +727,7 @@ function Get-LocaisEspaco {
     Add-Local 'Cache dos navegadores'   (Get-PastasCacheNavegador) 'item:limpeza.navegadores' 'Cópias de sites visitados. Pode limpar; senhas e favoritos ficam.'
     Add-Local 'Atualizações já baixadas' @("$env:SystemRoot\SoftwareDistribution\Download") 'item:limpeza.windows-update' 'Instaladores de atualizações do Windows.'
     $old = Join-Path $env:SystemDrive 'Windows.old'
-    if (Test-Path $old) { Add-Local 'Windows antigo (Windows.old)' @($old) 'cleanmgr' 'Cópia do Windows anterior a uma atualização grande. Remova pela Limpeza de Disco > Limpar arquivos do sistema.' }
+    if (Test-Path $old) { Add-Local 'Windows antigo (Windows.old)' @($old) 'item:limpeza.windows-old' 'Cópia do Windows anterior a uma atualização grande. Depois de apagar, não dá mais para voltar à versão anterior.' }
     return $l.ToArray()
 }
 
@@ -740,4 +831,86 @@ function Move-ParaLixeira([string[]]$Caminhos) {
         } catch { $erros.Add("$(Split-Path $c -Leaf): $($_.Exception.Message)") }
     }
     return @{ Ok = $ok; Erros = $erros.ToArray() }
+}
+
+# ===============================================================
+#  Jogos online no Firewall do Windows
+#  O suporte da Ubisoft orienta liberar o programa (Ubisoft Connect e o jogo) no firewall;
+#  as portas da lista de cada jogo são para o ROTEADOR (UPnP ou redirecionamento), não para o
+#  Windows, que já libera toda conexão de saída por padrão. Por isso as regras são por programa.
+# ===============================================================
+$Script:GrupoFirewallJogos = 'TechPulse - Jogos online'
+
+function Get-ProgramasJogos {
+    $lista = New-Object System.Collections.Generic.List[object]
+    $vistos = @{}
+    $ignorar = 'unins|setup|crash|report|redist|vcredist|dxsetup|install|update|helper|cleanup|eac_|easyanticheat|be(service|launcher)'
+    $adicionar = {
+        param($plataforma, $nome, $caminho)
+        if (-not $caminho) { return }
+        $caminho = ([string]$caminho).Replace('/', '\')
+        if (-not (Test-Path -LiteralPath $caminho -PathType Leaf)) { return }
+        $chave = $caminho.ToLowerInvariant()
+        if ($vistos.ContainsKey($chave)) { return }
+        $vistos[$chave] = $true
+        $lista.Add([pscustomobject]@{ Plataforma = $plataforma; Nome = $nome; Caminho = $caminho })
+    }
+    $pf86 = ${env:ProgramFiles(x86)}
+
+    # Ubisoft Connect + jogos instalados por ele
+    $ubi = Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher' -ErrorAction SilentlyContinue
+    if ($ubi -and $ubi.InstallDir) {
+        foreach ($exe in 'UbisoftConnect.exe', 'upc.exe') { & $adicionar 'Ubisoft' "Ubisoft Connect ($exe)" (Join-Path $ubi.InstallDir $exe) }
+    }
+    foreach ($k in @(Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs' -ErrorAction SilentlyContinue)) {
+        $dir = (Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue).InstallDir
+        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
+        $jogo = Split-Path ($dir.TrimEnd('\', '/')) -Leaf
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter *.exe -File -ErrorAction SilentlyContinue)) {
+            if ($f.Name -match $ignorar) { continue }
+            & $adicionar 'Ubisoft' "$jogo ($($f.Name))" $f.FullName
+        }
+    }
+    # Steam (os jogos usam a rede da Steam; libera o cliente)
+    $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamExe
+    if (-not $steam) { $steam = Join-Path $pf86 'Steam\steam.exe' }
+    & $adicionar 'Steam' 'Steam' $steam
+    # Epic Games: launcher + jogos (arquivos .item da pasta de manifestos do launcher)
+    foreach ($base in @($pf86, $env:ProgramFiles)) { & $adicionar 'Epic Games' 'Epic Games Launcher' (Join-Path $base 'Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe') }
+    foreach ($m in @(Get-ChildItem "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests" -Filter *.item -ErrorAction SilentlyContinue)) {
+        try {
+            $j = [IO.File]::ReadAllText($m.FullName) | ConvertFrom-Json
+            if ($j.InstallLocation -and $j.LaunchExecutable) { & $adicionar 'Epic Games' ([string]$j.DisplayName) (Join-Path $j.InstallLocation $j.LaunchExecutable) }
+        } catch { }
+    }
+    # Outros launchers comuns (só entram se o arquivo existir)
+    & $adicionar 'EA' 'EA app' (Join-Path $env:ProgramFiles 'Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe')
+    & $adicionar 'Battle.net' 'Battle.net' (Join-Path $pf86 'Battle.net\Battle.net.exe')
+    & $adicionar 'Riot' 'Riot Client' (Join-Path $env:SystemDrive 'Riot Games\Riot Client\RiotClientServices.exe')
+    return $lista.ToArray()
+}
+
+# Regras de entrada já criadas pelo TechPulse: caminho do programa (minúsculo) -> nome da regra
+function Get-RegrasJogosTechPulse {
+    $r = @{}
+    foreach ($regra in @(Get-NetFirewallRule -Group $Script:GrupoFirewallJogos -ErrorAction SilentlyContinue)) {
+        $prog = [string]($regra | Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue).Program
+        if ($prog) { $r[$prog.ToLowerInvariant()] = $regra.Name }
+    }
+    return $r
+}
+
+# Regras ativas que BLOQUEIAM algum dos programas de jogo (causa comum de "não conecta")
+function Get-BloqueiosJogos($Programas) {
+    $caminhos = @{}
+    foreach ($p in @($Programas)) { $caminhos[$p.Caminho.ToLowerInvariant()] = $p.Nome }
+    $achados = New-Object System.Collections.Generic.List[string]
+    foreach ($regra in @(Get-NetFirewallRule -Action Block -Enabled True -ErrorAction SilentlyContinue)) {
+        $prog = [string]($regra | Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue).Program
+        if ($prog) {
+            $prog = [Environment]::ExpandEnvironmentVariables($prog).ToLowerInvariant()
+            if ($caminhos.ContainsKey($prog)) { $achados.Add("$($caminhos[$prog]): regra '$($regra.DisplayName)'") }
+        }
+    }
+    return $achados.ToArray()
 }

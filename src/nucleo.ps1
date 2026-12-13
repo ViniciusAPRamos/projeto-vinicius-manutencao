@@ -750,7 +750,7 @@ function Format-Tamanho([double]$Bytes) {
 function Get-TamanhoPastas([string[]]$Pastas) {
     $total = 0.0
     foreach ($p in $Pastas) {
-        if (-not $p -or -not (Test-Path $p)) { continue }
+        if (-not $p -or -not (Test-Path $p -ErrorAction SilentlyContinue)) { continue }
         $s = (Get-ChildItem $p -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
         if ($s) { $total += $s }
     }

@@ -153,6 +153,101 @@ $semDesfazer = 'Ação única, não tem desfazer. São arquivos que os programas
         }
     }
     @{
+        Id           = 'limpeza.disco-windows'
+        Categoria    = $cat
+        Tipo         = 'acao'
+        Nome         = 'Limpeza de Disco do Windows (arquivos do sistema)'
+        Resumo       = 'Roda a Limpeza de Disco oficial com as opções seguras: miniaturas, cache de sombreadores, relatórios de erro, logs e restos de atualizações.'
+        Detalhe      = 'Usa a própria Limpeza de Disco do Windows (cleanmgr), marcando só estas opções, quando existem no seu Windows: arquivos temporários de instalação, miniaturas, cache de sombreador DirectX, arquivos de Otimização de Entrega, relatórios de erro do Windows, logs de instalação e de atualização, arquivos antigos do Chkdsk, limpeza de atualizações, logs do Hub de Comentários, programas baixados (ActiveX antigos) e arquivos temporários com mais de 7 dias. NÃO marca: Downloads, Lixeira, instalações anteriores do Windows, pacotes de driver, idiomas nem os arquivos de instalação usados para "Restaurar o PC".'
+        Indicado     = 'Todo mundo, uma vez por mês ou quando o disco estiver cheio.'
+        Atencao      = 'Pode levar de 1 a 15 minutos (a "limpeza de atualizações" é a parte mais lenta). A janela da Limpeza de Disco aparece mostrando o progresso.'
+        Risco        = 'seguro'
+        Perfis       = @()
+        ComoDesfazer = 'Ação única. São arquivos que o Windows recria quando precisa.'
+        Tecnico      = "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\<opção>\StateFlags4719 = 2`ncleanmgr.exe /sagerun:4719`n(os valores StateFlags4719 são apagados no final)"
+        Detectar     = {
+            $t = Get-TamanhoLimpezaWindows
+            return @{ Estado = 'acao'; Texto = "pelo menos $(Format-Tamanho $t) para liberar" }
+        }
+        Simular      = {
+            "→ Marcaria na Limpeza de Disco: $((Get-ModulosLimpezaWindows 'seguro') -join ', ')"
+            "→ Pelo menos $(Format-Tamanho (Get-TamanhoLimpezaWindows)) (miniaturas, sombreadores, relatórios de erro e Otimização de Entrega; o resto só a Limpeza de Disco mede)"
+        }
+        Aplicar      = { return (Invoke-LimpezaWindows 'seguro') }
+    }
+    @{
+        Id           = 'limpeza.despejos'
+        Categoria    = $cat
+        Tipo         = 'acao'
+        Nome         = 'Apagar despejos de memória (telas azuis)'
+        Resumo       = 'Remove os arquivos que o Windows grava quando dá tela azul. Podem ocupar vários GB.'
+        Detalhe      = 'Apaga C:\Windows\MEMORY.DMP e a pasta C:\Windows\Minidump pela Limpeza de Disco do Windows. Esses arquivos só servem para um técnico investigar a causa de uma tela azul.'
+        Indicado     = 'Quando o PC já não dá tela azul ou o problema já foi resolvido.'
+        Atencao      = 'Se o PC ainda dá tela azul, guarde os arquivos para o técnico antes. O registro do erro continua em Diagnóstico > Estabilidade.'
+        Confirmar    = 'Os arquivos de tela azul serão apagados. Um técnico não poderá mais analisá-los.'
+        Risco        = 'moderado'
+        Perfis       = @()
+        ComoDesfazer = 'Não tem como desfazer. Uma nova tela azul grava arquivos novos.'
+        Tecnico      = "cleanmgr.exe /sagerun:4719 com as opções:`nSystem error memory dump files`nSystem error minidump files"
+        Detectar     = {
+            $t = Get-TamanhoDespejos
+            if ($t -eq 0) { return @{ Estado = 'acao'; Texto = 'nenhum despejo de memória' } }
+            return @{ Estado = 'acao'; Texto = "$(Format-Tamanho $t) em despejos" }
+        }
+        Simular      = { "→ Apagaria $(Format-Tamanho (Get-TamanhoDespejos)) em MEMORY.DMP e Minidump" }
+        Aplicar      = {
+            if ((Get-TamanhoDespejos) -eq 0) { return @{ Status = 'ignorado'; Mensagem = 'Não há despejos de memória.' } }
+            return (Invoke-LimpezaWindows 'despejos')
+        }
+    }
+    @{
+        Id           = 'limpeza.windows-old'
+        Categoria    = $cat
+        Tipo         = 'acao'
+        Nome         = 'Apagar o Windows anterior (Windows.old)'
+        Resumo       = 'Remove a cópia do Windows antigo que fica depois de uma atualização grande. Costuma liberar de 10 a 30 GB.'
+        Detalhe      = 'Usa a Limpeza de Disco do Windows com as opções "Instalações anteriores do Windows" e "Arquivos descartados da atualização". O Windows apaga essa pasta sozinho depois de cerca de 10 dias.'
+        Indicado     = 'Quando a atualização do Windows já está funcionando bem há alguns dias.'
+        Atencao      = 'Depois disso não dá mais para "Voltar para a versão anterior" em Configurações > Sistema > Recuperação.'
+        Confirmar    = 'Você não poderá mais voltar para a versão anterior do Windows.'
+        Risco        = 'moderado'
+        Perfis       = @()
+        Requisito    = { if (-not (Test-Path (Join-Path $env:SystemDrive 'Windows.old'))) { 'Não há Windows anterior (Windows.old) neste PC.' } }
+        ComoDesfazer = 'Não tem como desfazer.'
+        Tecnico      = "cleanmgr.exe /sagerun:4719 com as opções:`nPrevious Installations`nUpgrade Discarded Files"
+        Detectar     = {
+            $t = Get-TamanhoPastas @((Join-Path $env:SystemDrive 'Windows.old'))
+            return @{ Estado = 'acao'; Texto = "cerca de $(Format-Tamanho $t)" }
+        }
+        Simular      = { "→ Apagaria cerca de $(Format-Tamanho (Get-TamanhoPastas @((Join-Path $env:SystemDrive 'Windows.old')))) em $env:SystemDrive\Windows.old" }
+        Aplicar      = { return (Invoke-LimpezaWindows 'windowsold') }
+    }
+    @{
+        Id           = 'limpeza.prefetch'
+        Categoria    = $cat
+        Tipo         = 'acao'
+        Nome         = 'Limpar o Prefetch'
+        Resumo       = 'Apaga o histórico que o Windows usa para abrir programas mais rápido. Raramente ajuda: use só com um motivo.'
+        Detalhe      = 'Apaga os arquivos .pf de C:\Windows\Prefetch. O Windows anota quais arquivos cada programa usa ao abrir e lê tudo de uma vez na próxima vez. Apagar NÃO deixa o PC mais rápido: na primeira vez, o Windows e os programas abrem mais devagar, até ele aprender de novo.'
+        Indicado     = 'Depois de desinstalar muitos programas, ou quando um técnico pedir.'
+        Atencao      = 'O próximo início do Windows e a primeira abertura de cada programa ficam um pouco mais lentos.'
+        Risco        = 'avancado'
+        Perfis       = @()
+        ComoDesfazer = 'Ação única. O Windows recria os arquivos sozinho conforme você usa os programas.'
+        Tecnico      = 'Remove-Item C:\Windows\Prefetch\*.pf'
+        Detectar     = {
+            $t = [double]((Get-ChildItem "$env:SystemRoot\Prefetch" -Filter *.pf -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum)
+            return @{ Estado = 'acao'; Texto = "$(Format-Tamanho $t) no Prefetch" }
+        }
+        Aplicar      = {
+            $arqs = @(Get-ChildItem "$env:SystemRoot\Prefetch" -Filter *.pf -Force -ErrorAction Stop)
+            $antes = [double](($arqs | Measure-Object Length -Sum).Sum)
+            $arqs | Remove-Item -Force -ErrorAction SilentlyContinue
+            $sobra = [double]((Get-ChildItem "$env:SystemRoot\Prefetch" -Filter *.pf -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum)
+            return @{ Status = 'ok'; Mensagem = "Liberados $(Format-Tamanho ([math]::Max(0, $antes - $sobra))). O Windows recria o necessário com o uso." }
+        }
+    }
+    @{
         Id           = 'limpeza.retrim'
         Categoria    = $cat
         Tipo         = 'acao'

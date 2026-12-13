@@ -34,7 +34,7 @@
 | `installer/` + `tools/build.ps1` + `.github/workflows/release.yml` | **TechPulse** (nome do produto): `Launcher.cs` → `TechPulse.exe` (manifesto pede admin), `TechPulse.iss` (Inno Setup, AppId fixo: NUNCA mudar), `build.ps1` monta `dist\`, o workflow publica: push no main = teste `versao.txt`.<nº do build>; tag `v2.1.0` = estável. Após uma estável, aumentar o `versao.txt`. Nomes internos (pasta de dados `OtimizadorVinicius`, tarefa agendada, formato do perfil) ficaram iguais de propósito. |
 | `src/ui/Tela.cs` | Win32 `EnumDisplaySettings`/`ChangeDisplaySettingsEx`: Hz atual e máximo de cada monitor. |
 | `src/ferramentas.ps1` | `Get-InfoPC`, relatório HTML, inicialização, drivers serial, DNS, teste TCP, `Invoke-ProcessoAoVivo` (SFC/DISM/winget), lista winget. |
-| `src/catalogo/NN-*.ps1` | Um arquivo por categoria; cada item é um hashtable (ver `docs/catalogo.md`). 78 itens em 14 categorias. Tipos de mudança suportados pelo motor: `Registro`, `Energia` (com `Corrente = 'dc'` para bateria), `Servicos` (sc config), `DirectX` (string global de jogos) ou código próprio. |
+| `src/catalogo/NN-*.ps1` | Um arquivo por categoria; cada item é um hashtable (ver `docs/catalogo.md`). 86 itens em 14 categorias. Tipos de mudança suportados pelo motor: `Registro`, `Energia` (com `Corrente = 'dc'` para bateria), `Servicos` (sc config), `DirectX` (string global de jogos) ou código próprio. |
 | `src/ui/Janela.xaml` | Layout, estilos e paleta (escuro; o tema claro troca os pincéis em `Set-Tema`). |
 | `src/ui/Modelos.cs` | View models com `INotifyPropertyChanged` (`Otz.Ajuste`, `Otz.ItemInicio`, `Otz.Linha`), compilados com `Add-Type` (C# 5). |
 | `src/Otimizador-Vinicius.ps1` + `Executar-Modo-Texto.bat` | v1.1 (menu de texto), com as correções da revisão. |

@@ -12,6 +12,7 @@ $Script:NomeTarefaManut = 'Otimizador Vinicius - Manutencao'
 $Script:TarefasManut = [ordered]@{
     temp    = @{ Nome = 'Apagar arquivos temporários'; Id = 'limpeza.temp' }
     dns     = @{ Nome = 'Limpar cache de DNS';         Id = 'limpeza.dns' }
+    disco   = @{ Nome = 'Limpeza de Disco do Windows'; Id = 'limpeza.disco-windows' }
     lixeira = @{ Nome = 'Esvaziar a Lixeira';          Id = 'limpeza.lixeira' }
 }
 

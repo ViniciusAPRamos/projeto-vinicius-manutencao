@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.2.0] — Limpeza completa e jogos online
+
+### Novo
+- **Ferramentas > Limpeza completa:** uma tela com todas as limpezas, o tamanho de cada uma medido no PC, o total do que está marcado, selo de risco e de administrador, Simular, e confirmação com a lista do que vai sair. Vêm marcadas só as seguras; suas pastas pessoais nunca entram. Tudo vai para o Histórico e o log.
+- **Limpeza de Disco do Windows integrada** (`cleanmgr /sagerun`): miniaturas, cache de sombreadores DirectX, relatórios de erro, Otimização de Entrega, logs de instalação e atualização, restos de atualizações e temporários antigos. Só as opções que existem no Windows do PC; Downloads, Lixeira, drivers, idiomas e arquivos de "Restaurar o PC" ficam de fora. Também pode entrar na manutenção automática.
+- **Limpezas novas:** despejos de memória de tela azul (com confirmação), Windows anterior / Windows.old (com confirmação) e Prefetch (avançado, com o aviso de que não acelera o PC).
+- **Rede:** ajuste automático da conexão TCP de volta ao padrão (quando outro otimizador desligou) e "Reparar a conexão" (Winsock, TCP/IP e DNS, com confirmação e reinício).
+- **Liberar jogos online no Firewall do Windows:** regra de entrada por programa para Ubisoft Connect e jogos dele, Steam, Epic Games e jogos, EA app, Battle.net e Riot, num grupo próprio que o Desfazer remove por inteiro. Avisa quando já existe uma regra bloqueando um desses programas. As portas das listas dos jogos ficam no roteador (UPnP), e o app explica isso.
+- Espaço em disco: o Windows.old agora tem botão para limpar direto.
+
 ## [2.1.0] — TechPulse
 
 ### Novo

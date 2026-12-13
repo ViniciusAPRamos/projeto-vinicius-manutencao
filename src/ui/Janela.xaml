@@ -1560,6 +1560,7 @@
                                 <TextBlock Text="PC" Style="{StaticResource Rotulo}" VerticalAlignment="Top" Margin="0,10,0,0"/>
                                 <WrapPanel Grid.Column="1">
                                     <RadioButton x:Name="RbFerInicio" Style="{StaticResource Pill}" GroupName="fer"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7E8;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Inicialização"/></StackPanel></RadioButton>
+                                    <RadioButton x:Name="RbFerLimpeza" Style="{StaticResource Pill}" GroupName="fer"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Limpeza completa"/></StackPanel></RadioButton>
                                     <RadioButton x:Name="RbFerEspaco" Style="{StaticResource Pill}" GroupName="fer"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xEDA2;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Espaço em disco"/></StackPanel></RadioButton>
                                     <RadioButton x:Name="RbFerTemp" Style="{StaticResource Pill}" GroupName="fer"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9CA;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Temperaturas"/></StackPanel></RadioButton>
                                     <RadioButton x:Name="RbFerReparo" Style="{StaticResource Pill}" GroupName="fer"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE90F;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Reparar Windows"/></StackPanel></RadioButton>
@@ -2236,6 +2237,7 @@
                                                 <TextBlock Text="O que fazer" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,10"/>
                                                 <CheckBox x:Name="ChkManutTemp" Style="{StaticResource Caixa}" Content="Apagar arquivos temporários" IsChecked="True" Margin="0,4"/>
                                                 <CheckBox x:Name="ChkManutDns" Style="{StaticResource Caixa}" Content="Limpar cache de DNS" IsChecked="True" Margin="0,4"/>
+                                                <CheckBox x:Name="ChkManutDisco" Style="{StaticResource Caixa}" Content="Limpeza de Disco do Windows (miniaturas, relatórios de erro, logs e restos de atualizações)" Margin="0,4"/>
                                                 <CheckBox x:Name="ChkManutLixeira" Style="{StaticResource Caixa}" Content="Esvaziar a Lixeira (apaga para sempre)" Margin="0,4"/>
                                                 <CheckBox x:Name="ChkManutVerificar" Style="{StaticResource Caixa}" Content="Verificar o PC e guardar a nota (gráfico de evolução)" IsChecked="True" Margin="0,4"/>
                                                 <CheckBox x:Name="ChkManutGuardiao" Style="{StaticResource Caixa}" Content="Guardião: desligar de novo o que voltar a abrir sozinho (Serviços > Limpar o segundo plano)" Margin="0,4"/>
@@ -2276,6 +2278,62 @@
                                 </StackPanel>
                             </ScrollViewer>
                             <!-- Espaço em disco -->
+                            <!-- Limpeza completa -->
+                            <ScrollViewer x:Name="FerLimpeza" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="22,18">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Width="52" Height="52" CornerRadius="14" Background="{DynamicResource AcentoSuave}"><TextBlock Text="&#xE74D;" Style="{StaticResource Icone}" FontSize="22" Foreground="{DynamicResource Acento}" HorizontalAlignment="Center"/></Border>
+                                            <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
+                                                <TextBlock Text="Limpeza completa" FontFamily="{DynamicResource FonteTitulo}" FontSize="20" FontWeight="SemiBold"/>
+                                                <TextBlock Style="{StaticResource CorpoSec}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0" Text="Libera espaço e tira o lixo do Windows sem formatar. Suas pastas pessoais (Documentos, Downloads, Imagens...) nunca são tocadas. Vêm marcadas só as limpezas seguras."/>
+                                                <TextBlock x:Name="TxtLimpezaTotal" FontWeight="SemiBold" FontSize="14" Margin="0,8,0,0" Text="Medindo..."/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <Button x:Name="BtnLimpezaLimpar" Style="{StaticResource BtnPrimario}">
+                                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE74D;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Limpar selecionados"/></StackPanel>
+                                                </Button>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                    <Button x:Name="BtnLimpezaSimular" Style="{StaticResource BtnFantasma}" ToolTip="Mostra o que seria apagado, sem apagar nada">
+                                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7B3;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Simular"/></StackPanel>
+                                                    </Button>
+                                                    <Button x:Name="BtnLimpezaMedir" Style="{StaticResource BtnFantasma}" ToolTip="Medir os tamanhos de novo">
+                                                        <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource IconeBtn}"/><TextBlock Text="Medir"/></StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="O que limpar" FontWeight="SemiBold" FontSize="15"/>
+                                            <TextBlock Style="{StaticResource CorpoSec}" FontSize="13" Margin="0,4,0,10" TextWrapping="Wrap" Text="Antes de limpar, você vê a lista do que vai sair e quanto. Tudo fica registrado no Histórico e no log. As opções em laranja ou vermelho pedem confirmação."/>
+                                            <ItemsControl x:Name="ListaLimpeza">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,7">
+                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+                                                            <CheckBox Style="{StaticResource Caixa}" IsChecked="{Binding Marcado, Mode=TwoWay}" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                                                            <StackPanel Grid.Column="1" ToolTip="{Binding Texto}">
+                                                                <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Texto}" FontSize="12" Foreground="{DynamicResource TextoSec}" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                            <Border Grid.Column="2" Style="{StaticResource Chip}" Margin="12,0,0,0" Padding="9,2" VerticalAlignment="Top" Visibility="{Binding TemIcone, Converter={StaticResource B2V}}">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Style="{StaticResource IconeNivel}" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="{Binding Icone}" FontSize="11.5" VerticalAlignment="Center"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <TextBlock Grid.Column="3" Text="{Binding Extra}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
                             <ScrollViewer x:Name="FerEspaco" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                                 <StackPanel>
                                     <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="22,18">

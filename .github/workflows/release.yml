@@ -63,12 +63,24 @@ jobs:
           $versao = '${{ steps.v.outputs.versao }}'
           $tag = '${{ steps.v.outputs.tag }}'
           $setup = "dist/TechPulse-Setup-$versao.exe"
-          if ('${{ steps.v.outputs.canal }}' -eq 'teste') {
-            $msg = git log -1 --pretty=%B
-            Set-Content -Path notas.md -Encoding utf8 -Value ("Versão de teste gerada a partir do commit ${{ github.sha }}.`n`n" + ($msg -join "`n"))
+          # Notas = seção do CHANGELOG da versão base (2.2.0 para 2.2.0 e 2.2.0.15) + como instalar
+          $base = ($versao -split '\.')[0..2] -join '.'
+          $linhas = Get-Content CHANGELOG.md -Encoding utf8
+          $ini = [array]::FindIndex([string[]]$linhas, [Predicate[string]]{ param($l) $l -like "## ``[$base``]*" })
+          $novidades = ''
+          if ($ini -ge 0) {
+            $fim = $ini + 1
+            while ($fim -lt $linhas.Count -and $linhas[$fim] -notlike '## *') { $fim++ }
+            $novidades = ($linhas[($ini + 1)..($fim - 1)] -join "`n").Trim()
+          }
+          $instalar = "## Como instalar`n`n1. Em **Assets**, logo abaixo, clique em **TechPulse-Setup-$versao.exe**.`n2. Abra o arquivo e clique em **Avançar** até terminar.`n3. Se o Windows mostrar ""O Windows protegeu o computador"", clique em **Mais informações > Executar assim mesmo**.`n`nQuem já tem o TechPulse instalado recebe esta versão pelo aviso no Início."
+          $teste = '${{ steps.v.outputs.canal }}' -eq 'teste'
+          $aviso = if ($teste) { "> Versão de teste (commit ${{ github.sha }}).`n`n" } else { '' }
+          Set-Content -Path notas.md -Encoding utf8 -Value ($aviso + "## Novidades`n`n" + $novidades + "`n`n" + $instalar)
+          if ($teste) {
             gh release create $tag $setup --title "TechPulse $versao (teste)" --notes-file notas.md --prerelease --target ${{ github.sha }}
           } else {
-            gh release create $tag $setup --title "TechPulse $versao" --generate-notes --verify-tag
+            gh release create $tag $setup --title "TechPulse $versao" --notes-file notas.md --verify-tag --latest
           }
 
       - name: Apagar versões de teste antigas (mantém as 10 mais novas)

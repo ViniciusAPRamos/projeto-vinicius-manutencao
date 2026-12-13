@@ -1,17 +1,35 @@
 # TechPulse
 
-Otimizador de Windows 10/11 com interface gráfica, feito em PowerShell + WPF.
-Cada ajuste vem explicado em linguagem simples, mostra se já está aplicado e pode ser **desfeito individualmente**, voltando ao valor exato que existia antes.
+**Otimizador de Windows 10 e 11.** Deixa o PC mais rápido, limpa o lixo do sistema e resolve problemas comuns, **sem formatar**.
+Cada ajuste vem explicado em linguagem simples, mostra se já está aplicado e pode ser **desfeito** depois.
+
+## ⬇️ Baixar e instalar
+
+### [👉 Baixar o TechPulse (instalador .exe)](https://github.com/ViniciusAPRamos/projeto-vinicius-manutencao/releases)
+
+1. Abra o link acima. Na versão mais nova (a primeira da lista), clique em **Assets** e depois em **`TechPulse-Setup-x.y.z.exe`**.
+2. Abra o arquivo baixado e clique em **Avançar** até terminar. Não precisa instalar mais nada: o instalador cria o atalho no Menu Iniciar e na Área de Trabalho.
+3. Se aparecer "O Windows protegeu o computador" (o instalador ainda não tem assinatura digital), clique em **Mais informações** e depois em **Executar assim mesmo**.
+4. Abra o **TechPulse** pelo atalho e aceite o pedido de administrador.
+
+**Atualizações:** o TechPulse avisa no Início quando sai uma versão nova e se atualiza com um clique. Em **Ajuda > Atualizações** dá para escolher receber também as versões de teste.
+
+**Requisitos:** Windows 10 ou 11 (64 bits) e uma conta de administrador. Nada mais.
 
 ![Tela Otimizar](docs/telas/otimizar.png)
 
-> ⚠️ **v2.0 em teste.** A interface e a detecção foram testadas; a aplicação com administrador ainda passa pelo [plano de testes](docs/plano-de-testes.md). Use primeiro num PC de testes ou crie um ponto de restauração.
+## O que ele faz, em resumo
 
-## Instalar
+| | |
+|---|---|
+| 🧹 **Limpeza completa** | Temporários, cache de navegadores, atualizações baixadas, Limpeza de Disco do Windows, Windows.old e mais, mostrando o tamanho de cada um e pedindo confirmação. Suas pastas pessoais nunca são tocadas. |
+| ⚡ **Otimizar** | 86 ajustes com perfis prontos (Básico, Trabalho, Gamer, PC simples). Simule antes, aplique e desfaça quando quiser. |
+| 🎮 **Jogos** | Modo jogo, placa de vídeo, monitor na taxa máxima e liberação de Ubisoft Connect, Steam, Epic, EA, Battle.net e Riot no firewall. |
+| 🌐 **Internet** | DNS com teste de velocidade, reparo da conexão e monitor de quedas. |
+| 🩺 **Diagnóstico** | Por que está lento, tempo para ligar, telas azuis, saúde do disco e checklist da BIOS. |
+| 🛡️ **Segurança** | Ponto de restauração antes da primeira alteração, desfazer por item e histórico de tudo. |
 
-Baixe o **`TechPulse-Setup-x.y.z.exe`** em [Releases](https://github.com/ViniciusAPRamos/projeto-vinicius-manutencao/releases) e instale.
-Na primeira vez, o Windows pode mostrar "O Windows protegeu o computador" (o instalador ainda não tem assinatura digital): clique em **Mais informações > Executar assim mesmo**.
-Depois disso, o TechPulse avisa no Início quando houver versão nova e se atualiza com um clique. Em **Ajuda > Atualizações** dá para receber também as versões de teste.
+> ℹ️ Use primeiro num PC de testes, ou deixe o TechPulse criar o ponto de restauração (ele cria sozinho antes da primeira alteração).
 
 ## Publicar uma versão (desenvolvimento)
 
